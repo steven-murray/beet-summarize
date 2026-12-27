@@ -3,6 +3,7 @@
 import sys
 
 import pytest
+from beets.library import Item, Library
 
 from beetsplug import summarize as sm
 
@@ -119,6 +120,33 @@ def test_show_summary_artist(lib):
     assert "artist2 | 1" in txt
     assert "artist3 | 2" in txt  # in the multi-field
     assert "artist4 | 1" in txt  # in the multi-field
+
+
+@pytest.mark.parametrize(("flags", "count"), [([], 2), (["-a"], 1), (["--album"], 1)])
+def test_summary_album_query(flags, count, capsys):
+    """Count matching albums once, while keeping track counts as the default."""
+    library = Library(":memory:")
+    library.add_album(
+        [Item(album="First", title=title, year=2000) for title in ("A", "B")]
+    )
+    library.add_album([Item(album="Second", title="C", year=2001)])
+    opts, args = sm.summarize_command.parser.parse_args(
+        [*flags, "-g", "year", "-s", "count avg:len|album", "album:First"]
+    )
+
+    sm.summarize(library, opts, args)
+
+    rows = capsys.readouterr().out.splitlines()[2:]
+    assert [row.split() for row in rows] == [["2000", "|", str(count), "|", "5.0"]]
+
+
+def test_summary_no_albums(capsys):
+    """A library of standalone tracks has no albums to summarize."""
+    library = Library(":memory:")
+    library.add(Item(title="Single", year=2000))
+    opts, args = sm.summarize_command.parser.parse_args(["-a", "-g", "year"])
+    sm.summarize(library, opts, args)
+    assert capsys.readouterr().out == ""
 
 
 @pytest.fixture(scope="module")
