@@ -36,6 +36,7 @@ very simple:
 
 ```
 Options:
+  -a, --album           summarize albums instead of tracks
   -g GROUP_BY, --group-by=GROUP_BY
                         field to group by
   -s STATS, --stats=STATS
@@ -44,7 +45,7 @@ Options:
 ```
 
 In a bit more detail, ``-g`` will tell ``summarize`` which beets field it will
-summarize over. The default is ``genre``. We could also have grouped by year,
+summarize over. The default is ``genres``. We could also have grouped by year,
 and used the ``-R`` flag to reverse the results:
 
 ```
@@ -89,6 +90,18 @@ bitrate of tracks per year. The third column is the average number of words
 in the lyrics of each track per year. The final column is the number of unique
 artists on tracks per year.
 
+### Album statistics
+
+Use ``-a`` or ``--album`` to query and group albums. For example, to count
+albums and distinct album artists by year, run
+
+```
+$ beet summarize -a -g year -s "count count:unique|albumartist"
+```
+
+Each album counts once per group regardless of how many tracks it contains.
+Use album fields for grouping and statistics. Standalone tracks are excluded.
+
 ### String conversions
 
 For string-valued fields (eg. artist, lyrics), if the statistic is not ``count``,
@@ -118,4 +131,3 @@ number of words for each track that has unique lyrics.
   of unique words in all lyrics for a given year is possible.
 - Multi-level categories, i.e. being able to categorize by genre, then by year
   within the genre, and provide statistics at each level.
-- Ability to pass an ``-a`` flag to do stats at the album-level.
