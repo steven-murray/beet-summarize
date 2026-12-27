@@ -5,9 +5,13 @@ from __future__ import annotations
 from collections import OrderedDict
 
 from beets.plugins import BeetsPlugin
-from beets.ui import Subcommand, decargs
+from beets.ui import Subcommand
 
 summarize_command = Subcommand("summarize", help="summarize library statistics")
+
+summarize_command.parser.add_option(
+    "-a", "--album", action="store_true", help="summarize albums instead of tracks"
+)
 
 summarize_command.parser.add_option(
     "-g", "--group-by", type="string", help="field to group by", default="genres"
@@ -36,7 +40,7 @@ def parse_stat(stat):
     Returns
     -------
     dict
-        The statistics. Keys are 'field' (str field), 'aggregator' (str aggregator),
+        The statistics. Keys are 'field' (str or None), 'aggregator' (str aggregator),
         'str_converter' (either 'len' or 'words' or None), and 'unique' (bool).
     """
     aggregators = ["min", "max", "count", "sum", "avg", "range"]
@@ -46,7 +50,7 @@ def parse_stat(stat):
 
     # Special case: count
     if stat.lower() == "count":
-        this["field"] = "title"  # irrelevant
+        this["field"] = None
         this["aggregator"] = "count"
         this["str_converter"] = None
         this["unique"] = False
@@ -148,6 +152,9 @@ def group_by(category: str, items):
 
 def get_items_stat(items, stat):
     """Get a statistic for a list of items."""
+    if stat["field"] is None:
+        return len(items)
+
     collection = set() if stat["unique"] else []
 
     # Collect all the stats
@@ -222,18 +229,19 @@ def print_results(res, cat_name, sort_stat, reverse):
     return print_dct_as_table(keys, dcts, cat_name)
 
 
-def show_summary(lib, query, category, stats, reverse):
-    """Show a summary of the statistics."""
-    # TODO: albums?
-
-    items = lib.items(query)
+def show_summary(lib, query, category, stats, reverse, album=False):
+    """Show statistics for matching tracks or albums."""
+    items = lib.albums(query) if album else lib.items(query)
     stats = parse_stats(stats)
     sort_stat = next(iter(stats.keys()))
 
-    for stat in stats.values():
-        set_str_converter(stat, type(getattr(items[0], stat["field"])))
-
     groups = group_by(category, items)
+    if not groups:
+        return ""
+
+    for stat in stats.values():
+        if stat["field"] is not None:
+            set_str_converter(stat, type(getattr(items[0], stat["field"])))
 
     stat_dct = {
         g: {nm: get_items_stat(items, stat) for nm, stat in stats.items()}
@@ -244,7 +252,9 @@ def show_summary(lib, query, category, stats, reverse):
 
 def summarize(lib, opts, args):
     """Summarize the library by a given field."""
-    show_summary(lib, decargs(args), opts.group_by, opts.stats, not opts.not_reverse)
+    show_summary(
+        lib, args, opts.group_by, opts.stats, not opts.not_reverse, album=opts.album
+    )
 
 
 summarize_command.func = summarize
